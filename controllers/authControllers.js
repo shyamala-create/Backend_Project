@@ -14,49 +14,55 @@ const authControllers = {
     }
   },
 
-registerUser: async (req, res) => {
-  try {
-    const { name, email, password, role } = req.body;
+  registerUser: async (req, res) => {
+    try {
+      const { name, email, password, role } = req.body;
 
-    if (!name || !email || !password) {
-      return res.status(400).json({ message: "All fields are required" });
+      if (!name || !email || !password) {
+        return res.status(400).json({ message: "All fields are required" });
+      }
+
+      // Check if user exists
+      const existingUser = await User.findOne({ email });
+      if (existingUser) {
+        return res.status(400).json({ message: "User already exists" });
+      }
+
+      // Allowed roles
+      const VALID_ROLES = ["admin", "student", "proctor"];
+      let userRole = "student"; // default
+      if (role && VALID_ROLES.includes(role)) {
+        userRole = role;
+      }
+
+      // Hash password
+      const hashedPassword = await bcrypt.hash(password, 10);
+
+      //new instance is created
+      const newUser = new User({
+        name,
+        email,
+        password: hashedPassword,
+        role: userRole,
+      });
+
+      // Save user
+      await newUser.save();
+
+      res.status(201).json({
+        message: "User Registered Successfully",
+        user: {
+          id: newUser._id,
+          name: newUser.name,
+          email: newUser.email,
+          role: newUser.role,
+        },
+      });
+    } catch (err) {
+      console.error("❌ Registration Error:", err);
+      res.status(500).json({ message: "User Registration failed" });
     }
-
-    // Check if user exists
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-      return res.status(400).json({ message: "User already exists" });
-    }
-
-    // Allowed roles
-    const VALID_ROLES = ["admin", "student", "proctor"];
-    let userRole = "student"; // default
-    if (role && VALID_ROLES.includes(role)) {
-      userRole = role;
-    }
-
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    // Save user
-    const newUser = new User({
-      name,
-      email,
-      password: hashedPassword,
-      role: userRole,
-    });
-
-    await newUser.save();
-
-    res.status(201).json({
-      message: "User Registered Successfully",
-      user: { id: newUser._id, name: newUser.name, email: newUser.email, role: newUser.role },
-    });
-  } catch (err) {
-    console.error("❌ Registration Error:", err);
-    res.status(500).json({ message: "User Registration failed" });
-  }
-},
+  },
 
   loginUser: async (req, res) => {
     try {
